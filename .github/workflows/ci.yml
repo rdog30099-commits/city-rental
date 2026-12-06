@@ -51,12 +51,13 @@ jobs:
       - run: npm install --no-audit --no-fund
       # РІС‹РєР»Р°РґРєР°: РєРѕРїРёСЏ СЂРµР»РёР·Р° в†’ РјРёРіСЂР°С†РёРё Р‘Р” РґРѕ РїРµСЂРµРєР»СЋС‡РµРЅРёСЏ в†’ Р·Р°РїСѓСЃРє СЃ COMMIT_SHA в†’ smoke в†’ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РѕС‚РєР°С‚ РїСЂРё РїСЂРѕРІР°Р»Рµ
       - name: Р’С‹РєР»Р°РґРєР° РЅР° staging (РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РєРѕРјРјРёС‚Р° РІРёРґРµРЅ РІ /healthz)
-        run: scripts/deploy.sh "${{ github.sha }}"
-        env: { DEPLOY_ROOT: /opt/rental-staging, PORT: 4100 }
+        run: bash scripts/deploy.sh "${{ github.sha }}"
+        env: { DEPLOY_ROOT: ${{ runner.temp }}/rental-staging, PORT: 4100 }
       - name: Smoke РїРѕСЃР»Рµ РІС‹РєР»Р°РґРєРё
         run: BASE_URL=http://127.0.0.1:4100 EXPECT_COMMIT=${{ github.sha }} npm run smoke
       - name: РћС‚РєР°С‚ РїСЂРё СЂСѓС‡РЅРѕРј Р·Р°РїСѓСЃРєРµ СЃ rollback=true
         if: failure()
-        run: scripts/deploy.sh --rollback
-        env: { DEPLOY_ROOT: /opt/rental-staging, PORT: 4100 }
+        run: bash scripts/deploy.sh --rollback
+        env: { DEPLOY_ROOT: ${{ runner.temp }}/rental-staging, PORT: 4100 }
+
 
