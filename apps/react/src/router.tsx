@@ -53,7 +53,10 @@ export function useQueryState<T extends Record<string, string>>(defaults: T): [T
   for (const k of Object.keys(defaults)) value[k] = loc.search.get(k) ?? defaults[k]!;
   const set = (patch: Partial<T>) => {
     const next = new URLSearchParams(loc.search);
-    for (const [k, v] of Object.entries(patch)) (v ? next.set(k, v as string) : next.delete(k));
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v as string);
+      else next.delete(k);
+    }
     navigate(`${loc.path}?${next}`, { replace: true });
   };
   return [value as T, set];

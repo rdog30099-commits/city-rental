@@ -50,7 +50,7 @@ export function CatalogPage() {
   const endUtc = q.end ? zonedToUtc(q.end, tz) : '';
   const validInterval = !!startUtc && !!endUtc && Date.parse(startUtc) < Date.parse(endUtc);
   const cat = useRemote(
-    (signal) => (validInterval && locationId ? api.catalog({ locationId, start: startUtc, end: endUtc, signal }) : Promise.resolve({ items: [], cursor: 0 })),
+    (signal) => (validInterval && locationId ? api.catalog({ locationId, start: startUtc, end: endUtc, signal }) : Promise.resolve({ items: [], next: null, cursor: 0 })),
     [locationId, startUtc, endUtc],
     (d) => validInterval && d.items.length === 0,
   );
