@@ -1,0 +1,45 @@
+{
+  "name": "city-rental",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
+    "seed": "tsx server/src/seed-cli.ts",
+    "dev": "tsx server/src/main.ts",
+    "build:react": "tsx apps/react/build.ts",
+    "start": "npm run build:react && tsx server/src/main.ts",
+    "e2e": "tsx tests/e2e/react.e2e.ts && tsx tests/e2e/pwa.e2e.ts",
+    "build": "npm run build:react",
+    "lint": "eslint .",
+    "seed:load": "tsx server/src/seed-cli.ts --load",
+    "smoke": "tsx scripts/smoke.ts",
+    "measure": "tsx scripts/measure.ts",
+    "build:all": "npm run build:react && npm --prefix apps/angular run build && npm --prefix apps/vue run build",
+    "build:react:webpack": "webpack --config apps/react/webpack.config.cjs --mode production"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.0",
+    "typescript": "^6.0.0",
+    "esbuild": "*",
+    "zod": "*",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@types/react": "*",
+    "@types/react-dom": "*",
+    "@types/node": "*",
+    "eslint": "^9.0.0",
+    "@eslint/js": "^9.0.0",
+    "typescript-eslint": "^8.0.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "playwright": "*",
+    "webpack": "^5.100.0",
+    "webpack-cli": "^6.0.0",
+    "ts-loader": "^9.5.0",
+    "webpack-bundle-analyzer": "^4.10.0"
+  }
+}

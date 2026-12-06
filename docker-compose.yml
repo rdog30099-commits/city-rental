@@ -1,0 +1,20 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        COMMIT_SHA: ${COMMIT_SHA:-dev}
+    expose: ["3000"]
+    ports: ["3000:3000"]          # HTTP напрямую (для curl и тестов)
+    volumes: ["rental-data:/data"]
+    environment:
+      DATABASE_PATH: /data/rental.db
+      EVENT_RETENTION: ${EVENT_RETENTION:-10000}
+  https:
+    image: caddy:2
+    depends_on: [app]
+    ports: ["8443:8443"]          # https://localhost:8443 (сертификат Caddy local CA)
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+volumes:
+  rental-data:
+  caddy-data:

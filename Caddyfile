@@ -1,0 +1,12 @@
+# Локальный HTTPS с внутренним сертификатом (нужен для service worker и камеры вне localhost).
+{
+	local_certs
+}
+:8443 {
+	tls internal
+	# один origin: приложения и API за одним входом; префиксы маршрутизирует само приложение
+	reverse_proxy app:3000 {
+		flush_interval -1   # без буферизации для SSE (/api/v1/events)
+	}
+	encode gzip
+}

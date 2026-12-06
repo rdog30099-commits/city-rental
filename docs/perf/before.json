@@ -1,0 +1,41 @@
+{
+  "dist": "/tmp/dist-unopt",
+  "runs": 3,
+  "versions": {
+    "node": "v22.23.5",
+    "chromium": "158.0.8127.36",
+    "playwright": "1.63.0"
+  },
+  "conditions": "Chromium headless, новый контекст на каждый запуск (холодный кеш), сеть 1,6 Мбит/с RTT 150 мс, CPU ×4; метрики через PerformanceObserver (не Lighthouse)",
+  "routes": {
+    "React  /catalog/:id": {
+      "lcpMs": 268,
+      "cls": 0,
+      "jsGzipKiB": 97.7,
+      "jsRawKiB": 572.5,
+      "scriptMs": 83,
+      "requests": 2
+    },
+    "Angular /ops/locations/:slug": {
+      "lcpMs": 236,
+      "cls": 0,
+      "jsGzipKiB": 0,
+      "jsRawKiB": 0,
+      "scriptMs": 11,
+      "requests": 1
+    },
+    "Vue    /field/guide/:slug": {
+      "lcpMs": 256,
+      "cls": 0,
+      "jsGzipKiB": 0,
+      "jsRawKiB": 0,
+      "scriptMs": 12,
+      "requests": 1
+    }
+  },
+  "budgets": {
+    "jsGzipKiB": 450,
+    "lcpMs": 3500,
+    "cls": 0.1
+  }
+}

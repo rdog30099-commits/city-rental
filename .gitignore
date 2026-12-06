@@ -1,0 +1,11 @@
+﻿node_modules
+dist
+data
+*.db
+*.log
+.angular
+coverage
+playwright-report
+test-results
+android
+.env

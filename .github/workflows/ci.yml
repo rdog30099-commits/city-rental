@@ -1,0 +1,61 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+env:
+  NODE_VERSION: 22
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci || npm install --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      # контрактные и интеграционные тесты API (сценарии 01–07), unit-тесты домена, очереди, SSE, виджета
+      - run: npm test
+      - name: Сборка трёх клиентов
+        run: |
+          npm run build:react
+          (cd apps/angular && npm install --no-audit --no-fund && npx ng build)
+          (cd apps/vue && npm install --no-audit --no-fund && npm run build)
+      - name: Компонентные тесты Angular и Vue
+        run: |
+          (cd apps/angular && npx ng test --watch=false --browsers=ChromeHeadless)
+          (cd apps/vue && npx vitest run)
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Бюджет бандла и замеры SSR-страницы
+        run: npm run measure
+      - name: Артефакты сборки и отчёты анализатора
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.sha }}
+          path: |
+            dist/
+            apps/vue/report.html
+            apps/vue/stats.json
+  deploy-staging:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: 'dist-${{ github.sha }}', path: . }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}' }
+      - run: npm install --no-audit --no-fund
+      # выкладка: копия релиза → миграции БД до переключения → запуск с COMMIT_SHA → smoke → автоматический откат при провале
+      - name: Выкладка на staging (идентификатор коммита виден в /healthz)
+        run: scripts/deploy.sh "${{ github.sha }}"
+        env: { DEPLOY_ROOT: /opt/rental-staging, PORT: 4100 }
+      - name: Smoke после выкладки
+        run: BASE_URL=http://127.0.0.1:4100 EXPECT_COMMIT=${{ github.sha }} npm run smoke
+      - name: Откат при ручном запуске с rollback=true
+        if: failure()
+        run: scripts/deploy.sh --rollback
+        env: { DEPLOY_ROOT: /opt/rental-staging, PORT: 4100 }

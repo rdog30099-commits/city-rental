@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph Browser[Браузер / Android WebView]
+    R[React<br/>/catalog /requests<br/>организатор]
+    A[Angular<br/>/ops<br/>диспетчер]
+    V[Vue PWA<br/>/field<br/>сотрудник]
+    W[[Виджет сводки смены<br/>Vue → Web Component<br/>Module Federation]]
+    SW[Service Worker<br/>precache + offline]
+    IDB[(IndexedDB<br/>очередь команд<br/>снимок смены)]
+  end
+  subgraph Server[Один origin: Node-сервер]
+    SSR[SSR страницы<br/>/catalog/:id<br/>/ops/locations/:slug<br/>/field/guide/:slug]
+    API[/REST /api/v1<br/>If-Match · Idempotency-Key/]
+    SSE[/SSE /events<br/>курсор · снимок/]
+    DB[(SQLite<br/>заявки · события · аудит<br/>ключи идемпотентности)]
+  end
+  SHARED{{packages/shared<br/>домен · DTO · клиент API<br/>очередь команд · SSE · токены}}
+  R --> API
+  A --> API
+  V --> API
+  A -.загружает.-> W
+  W -.field:shift-selected.-> A
+  V --- IDB
+  V --- SW
+  R --> SSE
+  A --> SSE
+  SSR --> DB
+  API --> DB
+  SSE --> DB
+  R -.использует.-> SHARED
+  A -.использует.-> SHARED
+  V -.использует.-> SHARED

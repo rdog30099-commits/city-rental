@@ -1,0 +1,11 @@
+{
+  "name": "Городской прокат",
+  "short_name": "Прокат",
+  "lang": "ru",
+  "start_url": "/field/tasks",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#14213d",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

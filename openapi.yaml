@@ -1,0 +1,75 @@
+openapi: 3.0.3
+info: { title: Городской прокат API, version: 1.0.0 }
+servers: [{ url: /api/v1 }]
+components:
+  securitySchemes: { bearer: { type: http, scheme: bearer } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, enum: [validation, unauthorized, forbidden, not_found, precondition_failed, conflict, idempotency_mismatch, invalid_transition] }
+            message: { type: string }
+            fields: { type: array, items: { type: object, properties: { field: { type: string }, message: { type: string } } } }
+            current: { $ref: '#/components/schemas/Request' }
+            shortages: { type: array, items: { type: object, properties: { equipmentTypeId: { type: string }, requested: { type: integer }, available: { type: integer } } } }
+    Request:
+      type: object
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [pending, confirmed, rejected, cancelled, issued, returned] }
+        ownerId: { type: string }
+        locationId: { type: string }
+        interval: { type: object, properties: { start: { type: string, format: date-time }, end: { type: string, format: date-time } } }
+        lines: { type: array, items: { type: object, properties: { equipmentTypeId: { type: string }, quantity: { type: integer } } } }
+        note: { type: string, nullable: true }
+        code: { type: string }
+        issuedVersion: { type: integer, nullable: true }
+    Command:
+      oneOf:
+        - { type: object, properties: { type: { enum: [confirm, cancel] } } }
+        - { type: object, properties: { type: { enum: [reject] }, reason: { type: string } } }
+        - { type: object, properties: { type: { enum: [note] }, note: { type: string } } }
+        - { type: object, properties: { type: { enum: [issue, return] }, code: { type: string }, items: { type: array, items: { type: object } } } }
+security: [{ bearer: [] }]
+paths:
+  /auth/login: { post: { security: [], summary: Вход, responses: { '200': { description: token + user }, '401': { description: Неверные данные } } } }
+  /auth/logout: { post: { summary: Выход, responses: { '204': { description: ok } } } }
+  /locations: { get: { security: [], summary: Площадки, responses: { '200': { description: ok } } } }
+  /catalog:
+    get:
+      security: []
+      summary: Доступность на интервал [start, end)
+      parameters:
+        - { name: locationId, in: query, required: true, schema: { type: string } }
+        - { name: start, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: end, in: query, required: true, schema: { type: string, format: date-time } }
+      responses: { '200': { description: ok }, '404': { description: Нет площадки }, '422': { description: Некорректный интервал } }
+  /requests:
+    get: { summary: 'Список (организатор — свои; диспетчер/сотрудник — по площадкам)', parameters: [{ name: status, in: query, schema: { type: string } }, { name: limit, in: query, schema: { type: integer } }, { name: after, in: query, schema: { type: string } }], responses: { '200': { description: items, next, cursor } } }
+    post:
+      summary: Создать заявку (организатор)
+      parameters: [{ name: Idempotency-Key, in: header, schema: { type: string } }]
+      responses: { '201': { description: создана }, '403': { description: не организатор }, '409': { description: ключ использован для другой операции }, '422': { description: ошибки по полям } }
+  /requests/{id}: { get: { summary: Заявка + ETag, responses: { '200': { description: ok }, '404': { description: нет или чужая } } } }
+  /requests/{id}/audit: { get: { summary: Журнал, responses: { '200': { description: ok }, '403': { description: сотрудник } } } }
+  /requests/{id}/commands:
+    post:
+      summary: Команда над заявкой
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string }, description: 'Версия в кавычках, например "3"' }
+        - { name: Idempotency-Key, in: header, schema: { type: string } }
+      responses:
+        '200': { description: применена или повтор (Idempotent-Replay) }
+        '403': { description: роль не допускает }
+        '404': { description: нет или чужая }
+        '409': { description: нехватка остатка / ключ для другой операции }
+        '412': { description: версия устарела; в теле current }
+        '422': { description: недопустимый переход или ошибки полей }
+        '428': { description: нет If-Match }
+  /field/tasks: { get: { summary: Задания смены (сотрудник), responses: { '200': { description: items, cursor } } } }
+  /events: { get: { summary: 'SSE; Last-Event-ID или ?cursor=', responses: { '200': { description: 'text/event-stream; события change, reset' } } } }
+  /events/poll: { get: { summary: Дочитывание событий, parameters: [{ name: cursor, in: query, schema: { type: integer } }], responses: { '200': { description: events, cursor }, '410': { description: курсор старше срока хранения — загрузите снимок } } } }
