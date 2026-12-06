@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { baseCss } from '../../packages/shared/src/index.ts';
@@ -21,6 +22,21 @@ const LANDING = `<main><div class="hero"><h1>Оборудование для г�
 <a class="cabinet" href="/field" style="--tint:#e2f5ea"><em>Сотрудник смены</em><b>Выдача и возврат</b><span>Работает офлайн: команды сохраняются на устройстве и уходят при появлении сети.</span></a>
 </div></main>`;
 
+const gzipCache = new Map<string, Buffer>();
+/** Сжимаем текст (HTML/JS/CSS/JSON/SVG), если клиент принимает gzip; остальное отдаём как есть. */
+function packBody(res: ServerResponse, headers: Record<string, string>, body: Buffer | string, cacheKey?: string): Buffer | string {
+  const type = headers['content-type'] ?? '';
+  const wants = (res as unknown as { acceptsGzip?: boolean }).acceptsGzip === true;
+  const buf = typeof body === 'string' ? Buffer.from(body) : body;
+  if (!wants || buf.length < 1024 || !/text\/|javascript|json|svg|xml/.test(type)) return body;
+  headers['content-encoding'] = 'gzip';
+  headers['vary'] = 'Accept-Encoding';
+  if (cacheKey && gzipCache.has(cacheKey)) return gzipCache.get(cacheKey)!;
+  const z = gzipSync(buf, { level: 6 });
+  if (cacheKey) gzipCache.set(cacheKey, z);
+  return z;
+}
+
 export function createApp(ctx: Ctx, opts: AppOptions = { distDir: 'dist', publicDir: 'public' }) {
   const clients = new Set<{ res: ServerResponse; p: Principal; cursor: number }>();
 
@@ -28,13 +44,16 @@ export function createApp(ctx: Ctx, opts: AppOptions = { distDir: 'dist', public
     const headers: Record<string, string> = { 'cache-control': 'private, no-store', ...r.headers, ...extra };
     if (r.body === null) { res.writeHead(r.status, headers); res.end(); return; }
     headers['content-type'] = 'application/json; charset=utf-8';
+    const out = packBody(res, headers, JSON.stringify(r.body));
     res.writeHead(r.status, headers);
-    res.end(JSON.stringify(r.body));
+    res.end(out);
   }
 
   function html(res: ServerResponse, status: number, body: string, cache: string) {
-    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': cache });
-    res.end(body);
+    const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8', 'cache-control': cache };
+    const out = packBody(res, headers, body);
+    res.writeHead(status, headers);
+    res.end(out);
   }
 
   async function readJson(req: IncomingMessage): Promise<unknown> {
@@ -75,12 +94,14 @@ export function createApp(ctx: Ctx, opts: AppOptions = { distDir: 'dist', public
     if (!file.startsWith(join(root)) || !existsSync(file)) return false;
     const body = await readFile(file);
     const hashed = /\.[0-9a-f]{8,}\./i.test(file);
-    res.writeHead(200, {
+    const headers: Record<string, string> = {
       'content-type': MIME[extname(file)] ?? 'application/octet-stream',
       'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
       ...(file.endsWith('sw.js') ? { 'service-worker-allowed': '/' } : {}),
-    });
-    res.end(body);
+    };
+    const out = packBody(res, headers, body, `${file}:${body.length}`);
+    res.writeHead(200, headers);
+    res.end(out);
     return true;
   }
 
@@ -206,6 +227,7 @@ export function createApp(ctx: Ctx, opts: AppOptions = { distDir: 'dist', public
   }
 
   const server: Server = createServer((req, res) => {
+    (res as unknown as { acceptsGzip: boolean }).acceptsGzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
     handle(req, res).catch((e) => {
       console.error(e);
       if (!res.headersSent) res.writeHead(500);
