@@ -1,4 +1,4 @@
-﻿name: ci
+name: ci
 on:
   push: { branches: [main] }
   pull_request:
@@ -10,26 +10,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '${{ env.NODE_VERSION }}' }
+        with: { node-version: '${{ env.NODE_VERSION }}',  }
       - run: npm ci || npm install --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
-      # РєРѕРЅС‚СЂР°РєС‚РЅС‹Рµ Рё РёРЅС‚РµРіСЂР°С†РёРѕРЅРЅС‹Рµ С‚РµСЃС‚С‹ API (СЃС†РµРЅР°СЂРёРё 01вЂ“07), unit-С‚РµСЃС‚С‹ РґРѕРјРµРЅР°, РѕС‡РµСЂРµРґРё, SSE, РІРёРґР¶РµС‚Р°
+      # контрактные и интеграционные тесты API (сценарии 01–07), unit-тесты домена, очереди, SSE, виджета
       - run: npm test
-      - name: РЎР±РѕСЂРєР° С‚СЂС‘С… РєР»РёРµРЅС‚РѕРІ
+      - name: Сборка трёх клиентов
         run: |
           npm run build:react
           (cd apps/angular && npm install --no-audit --no-fund && npx ng build)
           (cd apps/vue && npm install --no-audit --no-fund && npm run build)
-      - name: РљРѕРјРїРѕРЅРµРЅС‚РЅС‹Рµ С‚РµСЃС‚С‹ Angular Рё Vue
+      - name: Компонентные тесты Angular и Vue
         run: |
           (cd apps/angular && npx ng test --watch=false --browsers=ChromeHeadless)
           (cd apps/vue && npx vitest run)
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
-      - name: Р‘СЋРґР¶РµС‚ Р±Р°РЅРґР»Р° Рё Р·Р°РјРµСЂС‹ SSR-СЃС‚СЂР°РЅРёС†С‹
+      - name: Бюджет бандла и замеры SSR-страницы
         run: npm run measure
-      - name: РђСЂС‚РµС„Р°РєС‚С‹ СЃР±РѕСЂРєРё Рё РѕС‚С‡С‘С‚С‹ Р°РЅР°Р»РёР·Р°С‚РѕСЂР°
+      - name: Артефакты сборки и отчёты анализатора
         uses: actions/upload-artifact@v4
         with:
           name: dist-${{ github.sha }}
@@ -49,15 +49,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '${{ env.NODE_VERSION }}' }
       - run: npm install --no-audit --no-fund
-      # РІС‹РєР»Р°РґРєР°: РєРѕРїРёСЏ СЂРµР»РёР·Р° в†’ РјРёРіСЂР°С†РёРё Р‘Р” РґРѕ РїРµСЂРµРєР»СЋС‡РµРЅРёСЏ в†’ Р·Р°РїСѓСЃРє СЃ COMMIT_SHA в†’ smoke в†’ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РѕС‚РєР°С‚ РїСЂРё РїСЂРѕРІР°Р»Рµ
-      - name: Р’С‹РєР»Р°РґРєР° РЅР° staging (РёРґРµРЅС‚РёС„РёРєР°С‚РѕСЂ РєРѕРјРјРёС‚Р° РІРёРґРµРЅ РІ /healthz)
+      # выкладка: копия релиза → миграции БД до переключения → запуск с COMMIT_SHA → smoke → автоматический откат при провале
+      - name: Выкладка на staging (идентификатор коммита виден в /healthz)
         run: bash scripts/deploy.sh "${{ github.sha }}"
-        env: { DEPLOY_ROOT: ${{ runner.temp }}/rental-staging, PORT: 4100 }
-      - name: Smoke РїРѕСЃР»Рµ РІС‹РєР»Р°РґРєРё
+        env: { DEPLOY_ROOT: '${{ runner.temp }}/rental-staging', PORT: 4100 }
+      - name: Smoke после выкладки
         run: BASE_URL=http://127.0.0.1:4100 EXPECT_COMMIT=${{ github.sha }} npm run smoke
-      - name: РћС‚РєР°С‚ РїСЂРё СЂСѓС‡РЅРѕРј Р·Р°РїСѓСЃРєРµ СЃ rollback=true
+      - name: Откат при ручном запуске с rollback=true
         if: failure()
         run: bash scripts/deploy.sh --rollback
-        env: { DEPLOY_ROOT: ${{ runner.temp }}/rental-staging, PORT: 4100 }
-
-
+        env: { DEPLOY_ROOT: '${{ runner.temp }}/rental-staging', PORT: 4100 }
